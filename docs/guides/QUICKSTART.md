@@ -1,42 +1,32 @@
 # 快速启动指南
 
-> 最后更新：2026-03-29
+> 最后更新：2026-12-06
 
-## 🚀 快速开始（5分钟）
+## 快速开始
 
-### 方式一：使用Docker Compose（推荐）
+部署使用零配置 Docker Compose，镜像由 CI 构建。`deploy.sh` 已删除，不要再执行它。完整步骤见 [DEPLOY.md](../../DEPLOY.md) 和 [Docker 部署指南](../../docker/README.md)。
+
+### 方式一：使用 Docker Compose（推荐）
 
 ```bash
-# 1. 进入docker目录
 cd docker
-
-# 2. 配置环境变量（可选）
-cp .env.example .env
-# 编辑 .env 文件修改配置
-
-# 3. 构建并启动
-cd ../..
-./deploy.sh start
-
-# 4. 查看服务状态
-./deploy.sh status
-
-# 5. 查看日志
-./deploy.sh logs app
+# 将 docker-compose.yml 中的镜像标签换成要发布的版本
+docker compose up -d
+docker compose ps
+docker compose logs -f backend
 ```
+
+生产环境请自行设置 `POSTGRES_PASSWORD`。Compose 会读取同目录 `.env`，仓库不再提供 `.env.example`。
 
 ### 方式二：本地开发环境
 
 #### 1. 准备数据库
 
 ```bash
-# 创建数据库
-createdb client_service
-
-# 初始化数据库
-psql -d client_service -f scripts/init-db/01-schema.sql
-psql -d client_service -f scripts/init-db/02-test-data.sql
+createdb -p 5433 client_service
 ```
+
+启动后端后会自动执行 `backend/src/main/resources/schema.sql` 和 `data.sql`。`scripts/init-db` 已删除，不要再手工导入那套脚本。
 
 #### 2. 启动Redis（可选）
 
@@ -120,48 +110,23 @@ curl -X POST http://localhost:8081/api/client/files/upload \
 
 ## 🔧 常用命令
 
-### Docker Compose命令
+### Docker Compose 命令
+
+在 `docker/` 目录执行：
 
 ```bash
-# 启动服务
-docker-compose up -d
-
-# 停止服务
-docker-compose stop
-
-# 重启服务
-docker-compose restart app
-
-# 查看日志
-docker-compose logs -f app
-
-# 查看状态
-docker-compose ps
-
-# 进入容器
-docker-compose exec app sh
+docker compose up -d
+docker compose stop
+docker compose restart backend
+docker compose logs -f backend
+docker compose ps
+docker compose exec backend sh
 ```
 
-### 部署脚本命令
+### 备份数据库
 
 ```bash
-# 启动服务
-./scripts/deploy.sh start
-
-# 停止服务
-./scripts/deploy.sh stop
-
-# 重启服务
-./scripts/deploy.sh restart
-
-# 查看状态
-./scripts/deploy.sh status
-
-# 查看日志
-./scripts/deploy.sh logs app
-
-# 备份数据
-./scripts/backup.sh
+docker compose exec postgres pg_dump -U postgres client_service > backup.sql
 ```
 
 ---
@@ -176,7 +141,7 @@ docker-compose exec app sh
 
 ### 数据库连接失败
 
-1. 检查PostgreSQL是否运行：`docker-compose ps postgres`
+1. 检查 PostgreSQL 是否运行：`docker compose ps postgres`
 2. 检查数据库密码：确认 `.env` 中的 `POSTGRES_PASSWORD`
 3. 检查网络连接：确认服务在同一网络中
 
@@ -184,16 +149,16 @@ docker-compose exec app sh
 
 1. 检查文件存储目录权限：`chmod 755 /data/client-service/files`
 2. 检查文件大小：默认最大10MB
-3. 查看应用日志：`docker-compose logs app`
+3. 查看应用日志：`docker compose logs backend`
 
 ---
 
 ## 📚 更多文档
 
-- [API接口文档](./API.md)
-- [系统设计文档](./docs/CLIENT_SERVICE_SYSTEM_DESIGN.md)
-- [Docker部署指南](./docker/README.md)
-- [开发任务清单](../development/TODO.md)
+- [API 接口文档](../api/API.md)
+- [Docker 部署指南](../../docker/README.md)
+- [手动部署说明](../../DEPLOY.md)
+- [开发指南](../development/DEVELOPMENT_GUIDE.md)
 
 ---
 

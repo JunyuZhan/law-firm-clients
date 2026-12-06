@@ -106,6 +106,10 @@ class SmsNotificationServiceTest {
             verify(aliyunSmsClient, times(1)).sendSms(eq(phoneNumber), any(), any(), anyString());
             verify(notificationRecordMapper, times(1)).insert(any(NotificationRecord.class));
             verify(notificationRecordMapper, times(1)).updateById(any(NotificationRecord.class));
+            verify(callbackService).callbackNotificationSuccess(argThat(record ->
+                    lawFirmMatterId.equals(record.getLawFirmMatterId())
+                            && clientName.equals(record.getClientName())
+                            && NotificationRecord.STATUS_SUCCESS.equals(record.getStatus())));
         }
 
         @Test
@@ -170,6 +174,8 @@ class SmsNotificationServiceTest {
             // Then
             assertNull(result);
             verify(notificationRecordMapper, never()).insert(any(NotificationRecord.class));
+            verify(callbackService, never()).callbackNotificationSuccess(any());
+            verify(callbackService, never()).callbackNotificationFailure(any());
         }
 
         @Test
@@ -205,7 +211,12 @@ class SmsNotificationServiceTest {
             assertTrue(exception.getMessage().contains("短信发送失败"));
 
             verify(notificationRecordMapper, times(1)).updateById(argThat(record ->
-                    NotificationRecord.STATUS_FAILED.equals(((NotificationRecord) record).getStatus())));
+                    NotificationRecord.STATUS_FAILED.equals(record.getStatus())
+                            && NotificationRecord.ERROR_SEND_FAILED.equals(record.getErrorCode())
+                            && lawFirmMatterId.equals(record.getLawFirmMatterId())
+                            && clientName.equals(record.getClientName())));
+            verify(callbackService).callbackNotificationFailure(argThat(record ->
+                    NotificationRecord.ERROR_SEND_FAILED.equals(record.getErrorCode())));
         }
 
         @Test
@@ -238,6 +249,9 @@ class SmsNotificationServiceTest {
             assertNotNull(result);
             assertEquals(NotificationRecord.STATUS_SUCCESS, result.getStatus());
             verify(aliyunSmsClient, never()).sendSms(anyString(), anyString());
+            verify(callbackService).callbackNotificationSuccess(argThat(record ->
+                    clientName.equals(record.getClientName())
+                            && lawFirmMatterId.equals(record.getLawFirmMatterId())));
         }
         @Test
         @DisplayName("使用数据库模板发送短信应该成功")

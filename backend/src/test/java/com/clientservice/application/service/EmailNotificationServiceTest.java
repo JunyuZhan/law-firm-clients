@@ -104,6 +104,13 @@ class EmailNotificationServiceTest {
             verify(mailSender, times(1)).send(any(MimeMessage.class));
             verify(notificationRecordMapper, times(1)).insert(any(NotificationRecord.class));
             verify(notificationRecordMapper, times(1)).updateById(any(NotificationRecord.class));
+            verify(callbackService).callbackNotificationSuccess(argThat(record ->
+                    matterId.equals(record.getMatterId())
+                            && lawFirmMatterId.equals(record.getLawFirmMatterId())
+                            && clientName.equals(record.getClientName())
+                            && clientId.equals(record.getClientId())
+                            && recipient.equals(record.getRecipient())
+                            && NotificationRecord.STATUS_SUCCESS.equals(record.getStatus())));
         }
 
         @Test
@@ -129,9 +136,15 @@ class EmailNotificationServiceTest {
             assertEquals(ErrorCode.INTERNAL_SERVER_ERROR, exception.getCode());
             assertTrue(exception.getMessage().contains("邮件发送失败"));
             
-            // 验证状态更新为失败
-            verify(notificationRecordMapper, times(1)).updateById(argThat(record -> 
-                    NotificationRecord.STATUS_FAILED.equals(((NotificationRecord) record).getStatus())));
+            verify(notificationRecordMapper, times(1)).updateById(argThat(record ->
+                    NotificationRecord.STATUS_FAILED.equals(record.getStatus())
+                            && NotificationRecord.ERROR_SEND_FAILED.equals(record.getErrorCode())
+                            && lawFirmMatterId.equals(record.getLawFirmMatterId())
+                            && clientName.equals(record.getClientName())));
+            verify(callbackService).callbackNotificationFailure(argThat(record ->
+                    NotificationRecord.STATUS_FAILED.equals(record.getStatus())
+                            && NotificationRecord.ERROR_SEND_FAILED.equals(record.getErrorCode())));
+            verify(callbackService, never()).callbackNotificationSuccess(any());
         }
 
         @Test
@@ -159,6 +172,10 @@ class EmailNotificationServiceTest {
             
             assertEquals(ErrorCode.INTERNAL_SERVER_ERROR, exception.getCode());
             assertTrue(exception.getMessage().contains("邮件发送失败"));
+            verify(callbackService).callbackNotificationFailure(argThat(record ->
+                    NotificationRecord.ERROR_SEND_FAILED.equals(record.getErrorCode())
+                            && record.getErrorMessage() != null
+                            && record.getErrorMessage().contains("邮件服务异常")));
         }
     }
 
@@ -182,6 +199,8 @@ class EmailNotificationServiceTest {
                 NotificationRecord record = invocation.getArgument(0);
                 assertNotNull(record);
                 assertEquals(matterId, record.getMatterId());
+                assertEquals(lawFirmMatterId, record.getLawFirmMatterId());
+                assertEquals(clientName, record.getClientName());
                 assertEquals(clientId, record.getClientId());
                 assertEquals(NotificationRecord.TYPE_EMAIL, record.getNotificationType());
                 assertEquals(recipient, record.getRecipient());

@@ -88,7 +88,7 @@
 - **相关文档**：`docs/operations/FILE_LIFECYCLE_MANAGEMENT.md`
 - **数据库迁移**：需要在服务器执行 `ALTER TABLE client_file ADD COLUMN file_source VARCHAR(20) DEFAULT 'CLIENT_UPLOAD';`
 
-### 4. 通知发送失败反馈机制优化（新增任务）
+### 4. ~~通知发送失败反馈机制优化~~ ✅ 已完成（2026-12-06）
 - **问题**：通知发送失败时，客服系统无法反馈给管理系统，存在信息差
 - **现状**：
   - 联系方式提取失败（字段名不匹配）时，不记录任何日志，静默跳过
@@ -135,11 +135,12 @@
     - [x] 更新版本号为 1.1.0 ✅
     - [x] 修复前端TypeScript编译错误 ✅
     - [x] 前端构建成功 ✅
-  - [ ] **步骤10：测试验证**
-    - [ ] 修复测试文件（方法签名改变导致测试失败）
-    - [ ] 运行测试验证
-    - [ ] 标记任务完成
-    - [ ] **完成后必须回顾代码正确性**（见工作流程规范）
+  - [x] **步骤10：测试验证**
+    - [x] 修复测试文件（方法签名改变导致测试失败）
+    - [x] 运行测试验证
+    - [x] 标记任务完成
+    - [x] **完成后必须回顾代码正确性**（见工作流程规范）
+    - 邮件、短信、微信发送成功和失败都会调用 `CallbackService`，失败记录写入 `errorCode=SEND_FAILED` 后再回调。联系方式缺失写入 `DATA_NOT_FOUND`，渠道未启用写入 `CHANNEL_DISABLED`。对应单测已覆盖新方法签名和回调字段。
 - **优先级**：高（保证闭环反馈，消除信息差）
 - **相关文件**：
   - `NotificationRecord.java`: 需要添加字段和常量 ✅ 已完成
@@ -153,7 +154,7 @@
 - **已推送到GitHub**：
   - 提交 a17d6a4b: 核心代码修改
   - 提交 a874231a: 迁移脚本整合 ✅
-- **下一步**：服务器部署时执行 `psql -U postgres_user -d client_service_db -f /path/to/project/scripts/init-db/01-schema.sql`
+- **下一步**：结构已包含在 `backend/src/main/resources/schema.sql`，应用启动时自动执行。不要再手工执行已删除的 `scripts/init-db`。
   - `EmailNotificationService.java`: ✅ 已修改
   - `SmsNotificationService.java`: ✅ 已修改
   - `WechatNotificationService.java`: ✅ 已修改
@@ -161,7 +162,7 @@
   - `03-notification-record-update.sql`: ✅ 已创建
 - **已推送到GitHub**：提交 a17d6a4b ✅
 - **编译状态**：✅ 成功
-- **测试状态**：❌ 失败（测试文件需要同步更新方法签名）
+- **测试状态**：✅ 通过（通知与回调单测已按新签名和失败回调字段更新）
   - `EmailNotificationService.java`: ✅ 已修改
   - `SmsNotificationService.java`: ✅ 已修改
   - `WechatNotificationService.java`: ✅ 已修改
@@ -501,9 +502,9 @@
 |--------|--------|------|--------|
 | 低 | Token 刷新机制 | 实现 refresh token 机制，401 时先尝试刷新 Token，失败后再跳转登录。24h 有效期已够用。 | 大 |
 | 低 | 按钮级权限控制 | 实现 `hasPermission()` 函数，在敏感操作按钮上添加权限判断。当前仅有管理员角色，需求不迫切。 | 中 |
-| 低 | 组件级错误边界 | 使用 `onErrorCaptured` 钩子实现 ErrorBoundary 组件，防止单个组件异常导致整页白屏。 | 小 |
+| 低 | 组件级错误边界 | `ErrorBoundary` 使用 `onErrorCaptured` 包住路由出口，单个组件异常时显示重试提示。 | ✅ |
 | 低 | 异步请求取消 | 使用 `AbortController` 或请求 ID 取消旧请求，防止快速切换页面时的竞态条件。 | 中 |
-| 低 | 表单验证完善 | 部分管理后台表单（如 SystemConfig、NotificationSettings）仅有 `required` 校验，可添加长度/格式验证。 | 小 |
+| 低 | 表单验证完善 | 系统配置和通知设置已校验键名、URL、邮箱、主机名、JSON/数字和长度。 | ✅ |
 
 ### 备注
 
@@ -623,8 +624,8 @@ ALTER TABLE client_matter ADD CONSTRAINT uk_client_matter_law_firm_id UNIQUE (la
 ```
 
 ### 注意事项
-- 本地 schema 文件：`scripts/init-db/01-schema.sql`
-- 服务器需手动执行 ALTER TABLE 语句添加新列
+- 当前 schema 文件：`backend/src/main/resources/schema.sql`（启动时由 `spring.sql.init` 执行）
+- 已有数据库仍需按本节 ALTER 语句补列；新库不用再执行已删除的 `scripts/init-db`
 
 ## 部署注意事项
 

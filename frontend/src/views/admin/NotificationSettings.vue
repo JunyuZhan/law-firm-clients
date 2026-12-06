@@ -397,6 +397,7 @@ import { ReloadOutlined } from '@ant-design/icons-vue'
 import { getConfigList, saveConfig, type SysConfigInfo } from '@/api/config'
 import { UI_FEEDBACK_TEXTS, UI_TEXTS } from '@/constants/uiTexts'
 import { ADMIN_NOTIFICATION_SETTINGS_TEXTS } from '@/constants/adminTexts'
+import { isEmailAddress, isHostName, isTokenLike } from '@/utils/adminFormValidation'
 
 const loading = ref(false)
 const saving = ref(false)
@@ -499,7 +500,60 @@ async function saveConfigValue(configKey: string, configValue: string, configTyp
   })
 }
 
+function warnAndStop(text: string): boolean {
+  message.warning(text)
+  return true
+}
+
+function rejectInvalidEmailForm(): boolean {
+  if (!emailForm.value.enabled) return false
+  const texts = ADMIN_NOTIFICATION_SETTINGS_TEXTS.validation
+  if (emailForm.value.smtpHost.trim() && !isHostName(emailForm.value.smtpHost)) {
+    return warnAndStop(texts.smtpHost)
+  }
+  if (emailForm.value.from.trim() && !isEmailAddress(emailForm.value.from)) {
+    return warnAndStop(texts.senderEmail)
+  }
+  if (emailForm.value.fromName.trim().length > 100) {
+    return warnAndStop(texts.senderName)
+  }
+  if (emailForm.value.smtpUsername.trim().length > 254) {
+    return warnAndStop(texts.smtpUsername)
+  }
+  if (emailForm.value.smtpPassword.length > 200) {
+    return warnAndStop(texts.smtpPassword)
+  }
+  return false
+}
+
+function rejectInvalidSmsForm(): boolean {
+  if (!smsForm.value.enabled) return false
+  const texts = ADMIN_NOTIFICATION_SETTINGS_TEXTS.validation
+  if (smsForm.value.provider === 'aliyun') {
+    const aliyun = smsForm.value.aliyun
+    if (aliyun.signName.trim().length > 50) return warnAndStop(texts.signName)
+    if (aliyun.templateCode.trim() && !isTokenLike(aliyun.templateCode)) return warnAndStop(texts.templateCode)
+    if (aliyun.endpoint.trim() && !isHostName(aliyun.endpoint)) return warnAndStop(texts.endpoint)
+  } else if (smsForm.value.provider === 'tencent') {
+    const tencent = smsForm.value.tencent
+    if (tencent.signName.trim().length > 50) return warnAndStop(texts.signName)
+    if (tencent.templateId.trim() && !isTokenLike(tencent.templateId)) return warnAndStop(texts.templateId)
+    if (tencent.region.trim() && !isHostName(tencent.region)) return warnAndStop(texts.region)
+  }
+  return false
+}
+
+function rejectInvalidWechatForm(): boolean {
+  if (!wechatForm.value.enabled) return false
+  const texts = ADMIN_NOTIFICATION_SETTINGS_TEXTS.validation
+  if (wechatForm.value.appId.trim() && !isTokenLike(wechatForm.value.appId)) return warnAndStop(texts.appId)
+  if (wechatForm.value.appSecret.length > 128) return warnAndStop(texts.appSecret)
+  if (wechatForm.value.templateId.trim() && !isTokenLike(wechatForm.value.templateId)) return warnAndStop(texts.templateId)
+  return false
+}
+
 async function handleSaveEmailConfig() {
+  if (rejectInvalidEmailForm()) return
   saving.value = true
   try {
     await saveConfigValue('client-service.notification.email.enabled', String(emailForm.value.enabled), 'BOOLEAN', '是否启用邮件通知')
@@ -520,6 +574,7 @@ async function handleSaveEmailConfig() {
 }
 
 async function handleSaveSmsConfig() {
+  if (rejectInvalidSmsForm()) return
   saving.value = true
   try {
     await saveConfigValue('client-service.notification.sms.enabled', String(smsForm.value.enabled), 'BOOLEAN', '是否启用短信通知')
@@ -549,6 +604,7 @@ async function handleSaveSmsConfig() {
 }
 
 async function handleSaveWechatConfig() {
+  if (rejectInvalidWechatForm()) return
   saving.value = true
   try {
     await saveConfigValue('client-service.notification.wechat.enabled', String(wechatForm.value.enabled), 'BOOLEAN', '是否启用微信通知')

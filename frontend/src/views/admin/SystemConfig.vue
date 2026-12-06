@@ -607,6 +607,13 @@ import {
 } from '@/api/config'
 import { UI_CONFIRM_TEXTS, UI_FEEDBACK_TEXTS, UI_TEXTS } from '@/constants/uiTexts'
 import { ADMIN_SYSTEM_CONFIG_TEXTS } from '@/constants/adminTexts'
+import {
+  isConfigKey,
+  isHttpUrl,
+  isJsonText,
+  isLogoReference,
+  isNumericText,
+} from '@/utils/adminFormValidation'
 
 let saveStatusTimer: number | undefined
 const activeTab = ref('brand')
@@ -766,7 +773,52 @@ async function saveConfigItem(key: string, value: string, description?: string) 
   }
 }
 
+const DISPLAY_NAME_KEYS = new Set([
+  'system.app-name',
+  'system.app-short-name',
+  'system.app-short-name-en',
+  'system.law-firm-name',
+  'system.app-slogan',
+  'system.portal-eyebrow-en',
+  'system.staff-entry-label',
+  'system.icp-license',
+])
+const LONG_TEXT_KEYS = new Set([
+  'system.portal-access-notice',
+  'system.copyright',
+])
+const HTTP_URL_KEYS = new Set([
+  'system.law-firm-website',
+  'system.base-url',
+  'callback.law-firm-url',
+])
+
+function rejectInvalidSavedValue(key: string, value: string): boolean {
+  if (DISPLAY_NAME_KEYS.has(key) && value.length > 100) {
+    message.warning(ADMIN_SYSTEM_CONFIG_TEXTS.validation.nameTooLong)
+    return true
+  }
+  if (LONG_TEXT_KEYS.has(key) && value.length > 500) {
+    message.warning(ADMIN_SYSTEM_CONFIG_TEXTS.validation.textTooLong)
+    return true
+  }
+  if (HTTP_URL_KEYS.has(key) && value.trim() && !isHttpUrl(value)) {
+    message.warning(ADMIN_SYSTEM_CONFIG_TEXTS.validation.httpUrl)
+    return true
+  }
+  if (key === 'system.logo-url' && value.trim() && !isLogoReference(value)) {
+    message.warning(ADMIN_SYSTEM_CONFIG_TEXTS.validation.logoUrl)
+    return true
+  }
+  if (key === 'callback.api-key' && value.length > 200) {
+    message.warning(ADMIN_SYSTEM_CONFIG_TEXTS.validation.secretTooLong)
+    return true
+  }
+  return false
+}
+
 function saveBrandConfig(key: string, value: string) {
+  if (rejectInvalidSavedValue(key, value)) return
   const descriptions: Record<string, string> = {
     'system.app-name': '系统名称（浏览器标题）',
     'system.app-short-name': '系统简称（侧边栏）',
@@ -777,6 +829,7 @@ function saveBrandConfig(key: string, value: string) {
 }
 
 function savePortalConfig(key: string, value: string) {
+  if (rejectInvalidSavedValue(key, value)) return
   const descriptions: Record<string, string> = {
     'system.law-firm-name': '律所名称',
     'system.law-firm-website': '律所官网',
@@ -791,6 +844,7 @@ function savePortalConfig(key: string, value: string) {
 }
 
 function saveSystemConfig(key: string, value: string) {
+  if (rejectInvalidSavedValue(key, value)) return
   const descriptions: Record<string, string> = {
     'system.base-url': '系统基础URL',
     'callback.enabled': '是否启用回调',
@@ -887,14 +941,31 @@ async function handleDelete(record: SysConfigInfo) {
 }
 
 async function handleSubmit() {
-  if (!formData.value.configKey) {
-    message.warning(ADMIN_SYSTEM_CONFIG_TEXTS.validation.configKeyRequired)
+  const configKey = formData.value.configKey?.trim() ?? ''
+  if (!isConfigKey(configKey)) {
+    message.warning(ADMIN_SYSTEM_CONFIG_TEXTS.validation.configKeyInvalid)
     return
   }
-  if (!formData.value.configValue && formData.value.configValue !== '') {
+  const valueText = formData.value.configValue === undefined || formData.value.configValue === null
+    ? ''
+    : String(formData.value.configValue)
+  if (!valueText.trim()) {
     message.warning(ADMIN_SYSTEM_CONFIG_TEXTS.validation.configValueRequired)
     return
   }
+  if ((formData.value.description || '').length > 500) {
+    message.warning(ADMIN_SYSTEM_CONFIG_TEXTS.validation.descriptionTooLong)
+    return
+  }
+  if (formData.value.configType === 'JSON' && !isJsonText(valueText)) {
+    message.warning(ADMIN_SYSTEM_CONFIG_TEXTS.validation.jsonInvalid)
+    return
+  }
+  if (formData.value.configType === 'NUMBER' && !isNumericText(valueText)) {
+    message.warning(ADMIN_SYSTEM_CONFIG_TEXTS.validation.numberInvalid)
+    return
+  }
+  formData.value.configKey = configKey
 
   try {
     if (editingRecord.value) {

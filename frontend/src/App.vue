@@ -10,7 +10,9 @@
       >
         跳到主要内容
       </a>
-      <router-view />
+      <ErrorBoundary>
+        <router-view />
+      </ErrorBoundary>
     </div>
   </a-config-provider>
 </template>
@@ -20,6 +22,7 @@ import { computed, h, onMounted } from 'vue'
 import type { ConfigProviderProps } from 'ant-design-vue'
 import { theme } from 'ant-design-vue'
 import { InboxOutlined } from '@ant-design/icons-vue'
+import ErrorBoundary from '@/components/ErrorBoundary.vue'
 import { useAppConfigStore } from '@/stores/appConfig'
 import { UI_EMPTY_TEXTS } from '@/constants/uiTexts'
 

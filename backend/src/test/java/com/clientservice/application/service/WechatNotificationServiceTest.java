@@ -47,6 +47,9 @@ class WechatNotificationServiceTest {
     @Mock
     private com.clientservice.application.service.CallbackService callbackService;
 
+    @Mock
+    private com.clientservice.infrastructure.persistence.mapper.NotificationTemplateMapper templateMapper;
+
     @InjectMocks
     private WechatNotificationService wechatNotificationService;
 
@@ -99,6 +102,11 @@ class WechatNotificationServiceTest {
             verify(wechatApiClient, times(1)).postJson(anyString(), anyString());
             verify(notificationRecordMapper, times(1)).insert(any(NotificationRecord.class));
             verify(notificationRecordMapper, times(1)).updateById(any(NotificationRecord.class));
+            verify(callbackService).callbackNotificationSuccess(argThat(record ->
+                    lawFirmMatterId.equals(record.getLawFirmMatterId())
+                            && clientName.equals(record.getClientName())
+                            && openId.equals(record.getRecipient())
+                            && NotificationRecord.STATUS_SUCCESS.equals(record.getStatus())));
         }
 
         @Test
@@ -121,6 +129,8 @@ class WechatNotificationServiceTest {
             // Then
             assertNull(result);
             verify(notificationRecordMapper, never()).insert(any(NotificationRecord.class));
+            verify(callbackService, never()).callbackNotificationSuccess(any());
+            verify(callbackService, never()).callbackNotificationFailure(any());
         }
 
         @Test
@@ -154,7 +164,12 @@ class WechatNotificationServiceTest {
             assertTrue(exception.getMessage().contains("微信通知发送失败"));
 
             verify(notificationRecordMapper, times(1)).updateById(argThat(record ->
-                    NotificationRecord.STATUS_FAILED.equals(((NotificationRecord) record).getStatus())));
+                    NotificationRecord.STATUS_FAILED.equals(record.getStatus())
+                            && NotificationRecord.ERROR_SEND_FAILED.equals(record.getErrorCode())
+                            && lawFirmMatterId.equals(record.getLawFirmMatterId())
+                            && clientName.equals(record.getClientName())));
+            verify(callbackService).callbackNotificationFailure(argThat(record ->
+                    NotificationRecord.ERROR_SEND_FAILED.equals(record.getErrorCode())));
         }
 
         @Test
@@ -217,6 +232,9 @@ class WechatNotificationServiceTest {
             assertEquals(NotificationRecord.STATUS_SUCCESS, result.getStatus());
             verify(accessTokenService, never()).getAccessToken();
             verify(wechatApiClient, never()).postJson(anyString(), anyString());
+            verify(callbackService).callbackNotificationSuccess(argThat(record ->
+                    clientName.equals(record.getClientName())
+                            && lawFirmMatterId.equals(record.getLawFirmMatterId())));
         }
 
         @Test
@@ -244,6 +262,9 @@ class WechatNotificationServiceTest {
             // When & Then
             assertThrows(BusinessException.class,
                     () -> wechatNotificationService.sendWechat(matterId, lawFirmMatterId, clientName, clientId, openId, templateId, invalidTemplateData));
+            verify(callbackService).callbackNotificationFailure(argThat(record ->
+                    NotificationRecord.ERROR_SEND_FAILED.equals(record.getErrorCode())
+                            && clientName.equals(record.getClientName())));
         }
     }
 

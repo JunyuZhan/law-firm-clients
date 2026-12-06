@@ -230,6 +230,9 @@ public class EmailNotificationService {
     private void handleNotificationFailure(final NotificationRecord record, final String errorMessage) {
         record.setStatus(NotificationRecord.STATUS_FAILED);
         record.setErrorMessage(errorMessage);
+        if (record.getErrorCode() == null || record.getErrorCode().isBlank()) {
+            record.setErrorCode(NotificationRecord.ERROR_SEND_FAILED);
+        }
         
         // 设置重试信息
         if (record.getRetryCount() == null) {

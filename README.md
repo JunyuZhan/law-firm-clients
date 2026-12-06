@@ -45,17 +45,17 @@
 
 ```
 .
-├── deploy.sh         # 一键部署脚本
 ├── backend/          # 后端项目 (Spring Boot)
 ├── frontend/         # 前端项目 (Vue 3)
-├── docker/           # Docker 配置
+├── docker/           # Docker Compose 与镜像构建
 │   ├── docker-compose.yml
 │   ├── Dockerfile
 │   └── nginx/
 ├── scripts/          # 脚本
-│   ├── init-db/      # 数据库初始化
-│   ├── migration/    # 数据库迁移
-│   └── test/         # 测试脚本
+│   ├── test/         # 测试脚本
+│   └── release/      # 发布辅助脚本
+├── .github/          # GitHub Actions
+├── .forgejo/         # Forgejo CI（测试与镜像发布）
 └── docs/             # 文档
     ├── api/          # API 文档
     ├── guides/       # 使用指南
@@ -65,39 +65,29 @@
 
 ## 快速开始
 
-### 🚀 一键部署（推荐）
+### 部署（推荐）
+
+仓库已改为零配置 Docker Compose，镜像由 CI 构建。不再使用已删除的 `deploy.sh`。步骤、Compose 示例和升级方式见 [DEPLOY.md](./DEPLOY.md) 与 [Docker 部署指南](./docker/README.md)。
 
 ```bash
-# 1. 首次克隆
 git clone https://github.com/JunyuZhan/law-firm-clients.git law-firm-clients
-cd law-firm-clients
+cd law-firm-clients/docker
 
-# 2. 首次部署（自动生成配置文件）
-./deploy.sh --init
-
-# 3. 后续启动
-./deploy.sh
-
-# 查看状态
-./deploy.sh --status
-
-# 查看日志
-./deploy.sh --logs
+# 按 DEPLOY.md 准备 docker-compose.yml，并把镜像标签换成要发布的版本
+docker compose up -d
+docker compose ps
+docker compose logs -f backend
 ```
 
-### 升级更新
+首次打开 `http://<服务器地址>:8080` 时，若还没有管理员，页面会引导设置初始密码。
 
-```bash
-cd /path/to/project
-git pull origin main
-./deploy.sh --quick
-```
+升级时先备份数据库，更新 Compose 里的镜像标签，再执行 `docker compose up -d`。回滚则把标签改回上一稳定版本后重新 `up -d`。
 
-部署完成后：
-- 客户门户：http://localhost/
-- 管理后台：http://localhost/admin
+### 本地数据库
 
-更多部署选项请运行 `./deploy.sh --help`
+后端启动时会执行 `backend/src/main/resources/schema.sql` 和 `data.sql`（`spring.sql.init.mode=always`）。先创建空库即可，不必再手工执行已删除的 `scripts/init-db`。
+
+默认连接见 `backend/src/main/resources/application.yml`：PostgreSQL `localhost:5433/client_service`，Redis `localhost:6380`。
 
 ### 开发环境
 
@@ -110,13 +100,7 @@ git pull origin main
 
 #### 数据库初始化
 
-```bash
-# 创建数据库
-createdb client_service
-
-# 执行初始化脚本
-psql -d client_service -f scripts/init-db/01-schema.sql
-```
+按上一节创建空库。后端启动时自动执行 `schema.sql` 和 `data.sql`。
 
 ### 后端启动
 
@@ -136,14 +120,14 @@ npm run dev
 ### 运行测试
 
 ```bash
-# 运行所有测试
-./scripts/test.sh all
+# 后端单元测试
+./scripts/test/run-all-tests.sh unit
 
-# 只运行单元测试
-./scripts/test.sh unit
+# 后端集成测试
+./scripts/test/run-all-tests.sh integration
 
-# 只运行集成测试
-./scripts/test.sh integration
+# 后端单元测试 + 集成测试 + API 冒烟（API 冒烟需要后端已启动）
+./scripts/test/run-all-tests.sh full
 ```
 
 ## 📚 文档

@@ -639,8 +639,9 @@
           :header="ADMIN_SYSTEM_MAINTENANCE_TEXTS.cli.upgrade"
         >
           <a-typography-paragraph>
-            <pre class="code-block">cd client-service
-./deploy.sh --upgrade</pre>
+            <pre class="code-block">cd /opt/law-firm-clients
+# 先把 docker-compose.yml 中的镜像标签换成新版本
+docker compose up -d</pre>
           </a-typography-paragraph>
           <a-typography-text type="secondary">
             {{ ADMIN_SYSTEM_MAINTENANCE_TEXTS.cli.upgradeDesc }}
@@ -651,7 +652,7 @@
           :header="ADMIN_SYSTEM_MAINTENANCE_TEXTS.cli.backup"
         >
           <a-typography-paragraph>
-            <pre class="code-block">./deploy.sh --backup</pre>
+            <pre class="code-block">docker compose exec postgres pg_dump -U postgres client_service > backup.sql</pre>
           </a-typography-paragraph>
           <a-typography-text type="secondary">
             {{ ADMIN_SYSTEM_MAINTENANCE_TEXTS.cli.backupDesc }}
@@ -662,7 +663,7 @@
           :header="ADMIN_SYSTEM_MAINTENANCE_TEXTS.cli.logs"
         >
           <a-typography-paragraph>
-            <pre class="code-block">./deploy.sh --logs</pre>
+            <pre class="code-block">docker compose logs -f backend</pre>
           </a-typography-paragraph>
         </a-collapse-panel>
         <a-collapse-panel
@@ -670,7 +671,7 @@
           :header="ADMIN_SYSTEM_MAINTENANCE_TEXTS.cli.restart"
         >
           <a-typography-paragraph>
-            <pre class="code-block">./deploy.sh --restart</pre>
+            <pre class="code-block">docker compose restart backend nginx</pre>
           </a-typography-paragraph>
         </a-collapse-panel>
       </a-collapse>
