@@ -85,7 +85,7 @@ npm run build
 ### 7.3 后端测试
 
 ```bash
-./scripts/test.sh all
+./scripts/test/run-all-tests.sh unit
 ```
 
 ## 8. 通过标准

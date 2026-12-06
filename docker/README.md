@@ -120,7 +120,7 @@ docker compose exec -T postgres psql -U postgres client_service < backup.sql
 查看健康状态：
 
 ```bash
-docker-compose ps
+docker compose ps
 ```
 
 ---
@@ -139,7 +139,7 @@ ports:
 ### 2. 数据库连接失败
 
 检查：
-- PostgreSQL容器是否正常运行：`docker-compose ps`
+- PostgreSQL容器是否正常运行：`docker compose ps`
 - 数据库密码是否正确：检查 `.env` 文件
 - 网络连接：确保服务在同一网络中
 
@@ -147,27 +147,27 @@ ports:
 
 ```bash
 # 修复文件存储目录权限
-docker-compose exec app chmod -R 755 /data/client-service/files
+docker compose exec backend chmod -R 755 /data/client-service/files
 ```
 
 ### 4. 查看应用日志
 
 ```bash
 # 实时查看日志
-docker-compose logs -f app
+docker compose logs -f backend
 
 # 查看最近100行日志
-docker-compose logs --tail=100 app
+docker compose logs --tail=100 backend
 ```
 
 ### 5. 进入容器调试
 
 ```bash
 # 进入应用容器
-docker-compose exec app sh
+docker compose exec backend sh
 
 # 进入数据库容器
-docker-compose exec postgres psql -U postgres client_service
+docker compose exec postgres psql -U postgres client_service
 ```
 
 ---
@@ -182,4 +182,4 @@ docker-compose exec postgres psql -U postgres client_service
 
 ---
 
-**最后更新**：2026-02-02
+**最后更新**：2026-12-06

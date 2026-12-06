@@ -5,6 +5,7 @@ import com.clientservice.domain.entity.AccessLog;
 import com.clientservice.domain.entity.CallbackTask;
 import com.clientservice.domain.entity.ClientMatter;
 import com.clientservice.domain.entity.DownloadLog;
+import com.clientservice.domain.entity.NotificationRecord;
 import com.clientservice.infrastructure.persistence.mapper.ApiKeyMapper;
 import com.clientservice.infrastructure.persistence.mapper.CallbackTaskMapper;
 import com.clientservice.infrastructure.persistence.mapper.ClientMatterMapper;
@@ -439,6 +440,151 @@ class CallbackServiceTest {
                     any(),
                     any(),
                     eq(String.class));
+        }
+    }
+
+    @Nested
+    @DisplayName("通知回调测试")
+    class CallbackNotificationTests {
+
+        private NotificationRecord successRecord() {
+            return NotificationRecord.builder()
+                    .matterId("CS1706860800000123456")
+                    .lawFirmMatterId(456L)
+                    .clientId(2001L)
+                    .clientName("测试客户")
+                    .notificationType(NotificationRecord.TYPE_EMAIL)
+                    .recipient("client@example.com")
+                    .status(NotificationRecord.STATUS_SUCCESS)
+                    .sentAt(LocalDateTime.of(2026, 5, 4, 10, 0))
+                    .build();
+        }
+
+        private NotificationRecord failureRecord() {
+            return NotificationRecord.builder()
+                    .matterId("CS1706860800000123456")
+                    .lawFirmMatterId(456L)
+                    .clientId(2001L)
+                    .clientName("测试客户")
+                    .notificationType(NotificationRecord.TYPE_SMS)
+                    .recipient("13800138000")
+                    .status(NotificationRecord.STATUS_FAILED)
+                    .errorCode(NotificationRecord.ERROR_SEND_FAILED)
+                    .errorMessage("短信发送失败")
+                    .sentAt(LocalDateTime.of(2026, 5, 4, 10, 5))
+                    .build();
+        }
+
+        private void stubEnabledCallback(final String callbackUrl) {
+            when(sysConfigService.getBooleanConfig(eq("callback.enabled"), anyBoolean())).thenReturn(true);
+            when(sysConfigService.getConfigValue(eq("callback.law-firm-url"), anyString())).thenReturn(callbackUrl);
+            when(matterMapper.selectById("CS1706860800000123456")).thenReturn(testMatter);
+            when(restTemplate.exchange(anyString(), any(), any(), eq(String.class)))
+                    .thenReturn(new ResponseEntity<>("OK", HttpStatus.OK));
+        }
+
+        @Test
+        @DisplayName("通知成功回调应携带项目、客户和发送结果")
+        void callbackNotificationSuccess_ShouldIncludeDocumentedFields() {
+            stubEnabledCallback("http://example.com");
+
+            callbackService.callbackNotificationSuccess(successRecord());
+
+            ArgumentCaptor<CallbackTask> taskCaptor = ArgumentCaptor.forClass(CallbackTask.class);
+            verify(callbackTaskMapper).insert(taskCaptor.capture());
+            assertEquals(CallbackTask.TYPE_NOTIFICATION_SUCCESS, taskCaptor.getValue().getCallbackType());
+            assertEquals(
+                    "http://example.com/api/open/client/notification-success",
+                    taskCaptor.getValue().getCallbackUrl());
+
+            verify(restTemplate).exchange(
+                    eq("http://example.com/api/open/client/notification-success"),
+                    eq(HttpMethod.POST),
+                    argThat(entity -> {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> data = (Map<String, Object>) ((HttpEntity<?>) entity).getBody();
+                        assertNotNull(data);
+                        assertEquals(456, data.get("matterId"));
+                        assertEquals(2001, data.get("clientId"));
+                        assertEquals("测试客户", data.get("clientName"));
+                        assertEquals(NotificationRecord.TYPE_EMAIL, data.get("notificationType"));
+                        assertEquals("client@example.com", data.get("recipient"));
+                        assertEquals(NotificationRecord.STATUS_SUCCESS, data.get("status"));
+                        assertEquals("2026-05-04T10:00:00", data.get("sentAt"));
+                        assertEquals("NOTIFICATION_SUCCESS", data.get("eventType"));
+                        return true;
+                    }),
+                    eq(String.class));
+        }
+
+        @Test
+        @DisplayName("通知失败回调应携带错误码和错误信息")
+        void callbackNotificationFailure_ShouldIncludeErrorFields() {
+            stubEnabledCallback("http://example.org/api");
+
+            callbackService.callbackNotificationFailure(failureRecord());
+
+            ArgumentCaptor<CallbackTask> taskCaptor = ArgumentCaptor.forClass(CallbackTask.class);
+            verify(callbackTaskMapper).insert(taskCaptor.capture());
+            assertEquals(CallbackTask.TYPE_NOTIFICATION_FAILURE, taskCaptor.getValue().getCallbackType());
+
+            verify(restTemplate).exchange(
+                    eq("http://example.org/api/open/client/notification-failure"),
+                    eq(HttpMethod.POST),
+                    argThat(entity -> {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> data = (Map<String, Object>) ((HttpEntity<?>) entity).getBody();
+                        assertNotNull(data);
+                        assertEquals(456, data.get("matterId"));
+                        assertEquals("测试客户", data.get("clientName"));
+                        assertEquals(NotificationRecord.TYPE_SMS, data.get("notificationType"));
+                        assertEquals("13800138000", data.get("recipient"));
+                        assertEquals(NotificationRecord.STATUS_FAILED, data.get("status"));
+                        assertEquals(NotificationRecord.ERROR_SEND_FAILED, data.get("errorCode"));
+                        assertEquals("短信发送失败", data.get("errorMessage"));
+                        assertEquals("NOTIFICATION_FAILURE", data.get("eventType"));
+                        return true;
+                    }),
+                    eq(String.class));
+        }
+
+        @Test
+        @DisplayName("回调未启用时应该跳过通知回调")
+        void callbackNotification_ShouldSkip_WhenDisabled() {
+            ReflectionTestUtils.setField(callbackService, "defaultCallbackEnabled", false);
+
+            callbackService.callbackNotificationSuccess(successRecord());
+            callbackService.callbackNotificationFailure(failureRecord());
+
+            verify(callbackTaskMapper, never()).insert(any());
+            verify(restTemplate, never()).exchange(anyString(), any(), any(), eq(String.class));
+        }
+
+        @Test
+        @DisplayName("回调地址未配置时应该跳过通知回调")
+        void callbackNotification_ShouldSkip_WhenUrlNotConfigured() {
+            when(sysConfigService.getBooleanConfig(eq("callback.enabled"), anyBoolean())).thenReturn(true);
+            when(sysConfigService.getConfigValue(eq("callback.law-firm-url"), anyString())).thenReturn("");
+            when(matterMapper.selectById("CS1706860800000123456")).thenReturn(testMatter);
+
+            callbackService.callbackNotificationFailure(failureRecord());
+
+            verify(callbackTaskMapper, never()).insert(any());
+            verify(restTemplate, never()).exchange(anyString(), any(), any(), eq(String.class));
+        }
+
+        @Test
+        @DisplayName("通知回调投递失败不应该抛出异常")
+        void callbackNotificationFailure_ShouldNotThrow_WhenDeliveryFails() {
+            when(sysConfigService.getBooleanConfig(eq("callback.enabled"), anyBoolean())).thenReturn(true);
+            when(sysConfigService.getConfigValue(eq("callback.law-firm-url"), anyString()))
+                    .thenReturn("http://example.com");
+            when(matterMapper.selectById("CS1706860800000123456")).thenReturn(testMatter);
+            when(restTemplate.exchange(anyString(), any(), any(), eq(String.class)))
+                    .thenThrow(new RuntimeException("网络错误"));
+
+            assertDoesNotThrow(() -> callbackService.callbackNotificationFailure(failureRecord()));
+            verify(callbackTaskMapper).insert(any(CallbackTask.class));
         }
     }
 }

@@ -5,33 +5,15 @@
 
 ## 📋 概述
 
-本文档说明如何设置和管理客户服务系统的管理员密码，包括默认密码、密码修改和密码修复方法。
+本文档说明如何设置和管理客户服务系统的管理员密码，包括首次设置、密码修改和开发环境密码修复。
 
 ---
 
-## 🔐 默认管理员账号
+## 首次管理员账号
 
-### 默认账号信息
+当前版本没有内置管理员密码，也不会在启动时自动创建 `admin`。`StartupListener.initDefaultAdminUser()` 已停用。
 
-- **用户名**：`admin`
-- **密码**：`admin123`
-- **状态**：已启用
-
-### 密码设置方式
-
-管理员密码通过以下方式设置：
-
-1. **数据库初始化脚本**（`scripts/init-db/02-init-data.sql`）
-   - 使用BCrypt加密后的密码哈希值
-   - 默认密码：`admin123`
-   - BCrypt哈希：`$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy`
-
-2. **应用启动时自动创建**（`StartupListener.initDefaultAdminUser()`）
-   - 如果数据库中不存在admin用户，自动创建
-   - 默认密码：`admin123`
-   - 使用BCrypt加密
-
-⚠️ **重要**：首次登录后，请立即修改默认密码！
+数据库还没有管理员时，打开站点会进入「初始化管理员密码」页面，由部署人员自行设置用户名和密码。`scripts/init-db` 已删除，种子数据在 `backend/src/main/resources/data.sql`，其中不包含管理员口令。
 
 ---
 
@@ -52,7 +34,7 @@
 **请求体**：
 ```json
 {
-  "oldPassword": "admin123",
+  "oldPassword": "当前密码",
   "newPassword": "NewPassword123"
 }
 ```
@@ -68,7 +50,7 @@
 
 **参数**：
 - `username`：用户名（默认：admin）
-- `password`：新密码（默认：admin123）
+- `password`：新密码。接口在未传该参数时仍回退到开发用占位值，生产环境该接口不可用，调用时请显式传入新密码
 - `captchaId`：验证码ID（必填）
 - `captchaText`：验证码文本（必填）
 
@@ -244,14 +226,14 @@ passwordUtil.matches("明文密码", "BCrypt哈希值")
 - **密码修复接口**：`AdminPasswordFixController.java`
 - **密码工具类**：`PasswordUtil.java`
 - **密码哈希生成工具**：`PasswordHashGenerator.java`
-- **数据库初始化脚本**：`scripts/init-db/02-init-data.sql`
+- **启动时的库结构与种子数据**：`backend/src/main/resources/schema.sql`、`backend/src/main/resources/data.sql`
 - **启动监听器**：`StartupListener.java`
 
 ---
 
 ## ⚠️ 安全建议
 
-1. **首次登录后立即修改默认密码**
+1. **初始化时设置足够长的管理员密码，不要沿用文档或接口示例里的占位值**
 2. **使用强密码**（至少12位，包含大小写字母、数字、特殊字符）
 3. **定期更换密码**（建议每3-6个月）
 4. **不要共享管理员账号**
@@ -260,4 +242,4 @@ passwordUtil.matches("明文密码", "BCrypt哈希值")
 
 ---
 
-**最后更新**：2026-02-03
+**最后更新**：2026-12-06

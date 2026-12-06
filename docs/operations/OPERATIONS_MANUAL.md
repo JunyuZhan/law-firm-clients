@@ -1,7 +1,7 @@
 # 客户服务系统运维手册
 
 > 版本：1.1.0  
-> 最后更新：2026-03-29
+> 最后更新：2026-12-06
 
 ## 📋 目录
 
@@ -79,33 +79,25 @@ sudo curl -L "https://github.com/docker/compose/releases/latest/download/docker-
 sudo chmod +x /usr/local/bin/docker-compose
 ```
 
-#### 2. 配置环境变量
+#### 2. 准备 Compose
+
+在部署目录使用仓库 `docker/docker-compose.yml`，或按 [DEPLOY.md](../../DEPLOY.md) 写一份精简 Compose。生产环境通过同目录 `.env` 设置 `POSTGRES_PASSWORD`。仓库不再提供 `.env.example`，也不再使用已删除的 `deploy.sh`。
+
+#### 3. 启动
 
 ```bash
 cd docker
-cp .env.example .env
-# 编辑 .env 文件，修改配置值
+docker compose up -d
 ```
 
-#### 3. 构建和启动
-
-```bash
-# 在项目根目录执行
-cd /path/to/project
-./deploy.sh start
-```
+镜像由 CI 构建。升级时更换镜像标签后重新执行 `docker compose up -d`。
 
 #### 4. 验证部署
 
 ```bash
-# 检查服务状态
-./scripts/deploy.sh status
-
-# 检查健康状态
-curl http://localhost:8081/api/health
-
-# 查看日志
-./scripts/deploy.sh logs app
+docker compose ps
+curl http://localhost:8080/api/health
+docker compose logs -f backend
 ```
 
 ### 方式二：传统部署
@@ -113,13 +105,10 @@ curl http://localhost:8081/api/health
 #### 1. 准备数据库
 
 ```bash
-# 创建数据库
 createdb client_service
-
-# 执行初始化脚本
-psql -d client_service -f scripts/init-db/01-schema.sql
-psql -d client_service -f scripts/init-db/02-test-data.sql
 ```
+
+应用启动时会执行 `backend/src/main/resources/schema.sql` 和 `data.sql`。`scripts/init-db` 已删除。
 
 #### 2. 配置应用
 
@@ -151,8 +140,8 @@ java -jar target/client-service-1.0.0.jar
 #### 启动服务
 
 ```bash
-# Docker方式
-./scripts/deploy.sh start
+# Docker 方式（在 docker/ 目录）
+docker compose up -d
 
 # 传统方式
 systemctl start client-service
@@ -163,8 +152,8 @@ nohup java -jar client-service.jar > app.log 2>&1 &
 #### 停止服务
 
 ```bash
-# Docker方式
-./scripts/deploy.sh stop
+# Docker 方式（在 docker/ 目录）
+docker compose stop
 
 # 传统方式
 systemctl stop client-service
@@ -175,8 +164,8 @@ kill $(cat client-service.pid)
 #### 重启服务
 
 ```bash
-# Docker方式
-./scripts/deploy.sh restart
+# Docker 方式（在 docker/ 目录）
+docker compose restart backend
 
 # 传统方式
 systemctl restart client-service
@@ -185,8 +174,8 @@ systemctl restart client-service
 #### 查看状态
 
 ```bash
-# Docker方式
-./scripts/deploy.sh status
+# Docker 方式（在 docker/ 目录）
+docker compose ps
 
 # 传统方式
 systemctl status client-service
@@ -197,8 +186,8 @@ systemctl status client-service
 #### 查看应用日志
 
 ```bash
-# Docker方式
-./scripts/deploy.sh logs app
+# Docker 方式（在 docker/ 目录）
+docker compose logs -f backend
 
 # 传统方式
 tail -f /var/log/client-service/application.log
@@ -328,7 +317,7 @@ WHERE access_time < NOW() - INTERVAL '90 days';
 **症状**：服务启动失败
 
 **排查步骤**：
-1. 检查日志：`./scripts/deploy.sh logs app`
+1. 检查日志：`docker compose logs backend`
 2. 检查端口是否被占用：`lsof -i :8081`
 3. 检查数据库连接：确认数据库服务正常
 4. 检查配置文件：确认 `application.yml` 配置正确

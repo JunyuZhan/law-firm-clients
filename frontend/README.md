@@ -78,7 +78,8 @@ frontend/
 ├── vite.config.ts     # Vite配置
 ├── tsconfig.json      # TypeScript配置
 ├── package.json       # 项目配置
-└── .env.example       # 环境变量示例
+├── .env.development   # 本地开发环境变量
+└── .env.production    # 生产构建环境变量
 ```
 
 ## 功能特性

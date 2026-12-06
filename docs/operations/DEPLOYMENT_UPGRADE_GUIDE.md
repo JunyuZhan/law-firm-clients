@@ -13,20 +13,15 @@
 - 业务管理员负责系统配置、通知模板、API Key、文件管理和日常后台操作。
 - 运维管理员负责程序升级、镜像替换、容器重启、数据库迁移、异常回滚和部署目录维护。
 
-## 2. 目录规范（与当前生产 myu 一致）
+## 2. 目录规范
 
-**一体化部署（当前服务器用法）：** 将整个 Git 仓库放在 **`/root/law-firm-clients`**，与仓库同级的 **`docker/`** 内放 `docker-compose.yml`、`.env` 及持久化卷配置；项目根目录的 **`./deploy.sh`** 负责备份、拉代码、构建与重启。
+部署目录只需要一份 `docker-compose.yml`，以及可选的 `.env`。推荐目录为 `/opt/law-firm-clients`。`deploy.sh` 已在 `a42ccbb` 删除，升级和启动都使用 Docker Compose。镜像由 CI 构建，部署机不需要在本地编译源码。
 
 ```bash
-cd /root/law-firm-clients
-git pull origin main   # 或目标分支/标签
-./deploy.sh --upgrade  # 或 ./deploy.sh --quick（见 deploy.sh --help）
+cd /opt/law-firm-clients
+# 更新 compose 中的镜像标签后
+docker compose up -d
 ```
-
-说明：
-
-- **`/root/law-firm`** 若仅有零散目录且无完整 Git 仓库，**不要**当作本系统的部署根目录；请以 **`/root/law-firm-clients`** 为准。
-- **分离式布局（可选）：** 若将来拆成「只读源码 + 独立运行目录」，可采用源码目录 `/root/src/law-firm-clients`、运行目录 `/opt/law-firm-clients`，由运维自行同步 Compose 与 `.env`；与一体化二选一即可，勿混用两套路径。
 
 ## 3. 推荐部署方式
 
@@ -41,49 +36,33 @@ git pull origin main   # 或目标分支/标签
 
 ## 4. 首次部署流程
 
-### 4.1 准备源码（一体化示例）
+### 4.1 准备部署目录
 
 ```bash
-cd /root
-git clone git@github.com:JunyuZhan/law-firm-clients.git law-firm-clients
-cd law-firm-clients
-git checkout <release-tag>   # 或保持 main
+sudo mkdir -p /opt/law-firm-clients
+cd /opt/law-firm-clients
 ```
+
+把 [DEPLOY.md](../../DEPLOY.md) 中的 Compose 示例保存为 `docker-compose.yml`，并把镜像标签换成 CI 发布的版本。
 
 ### 4.2 准备运行配置
 
-在 **`law-firm-clients/docker/`** 下准备：
-
-- `docker-compose.yml`（仓库已带）
-- `.env`（首次执行 `./deploy.sh --init` 可生成模板并补齐）
-- 持久化目录（由 Compose volumes 定义）
-- 反向代理（若前置 Nginx/网关，在宿主机或独立容器中配置）
-- 版本元数据：`APP_VERSION`、`APP_COMMIT_SHA`、`APP_BUILD_TIME`（按团队规范写入 `.env` 或镜像标签）
+- `docker-compose.yml`
+- `.env`（可选，用于覆盖 `POSTGRES_PASSWORD` 等变量；仓库不再生成 `.env` 模板）
+- 持久化卷由 Compose 的 `postgres_data`、`redis_data` 管理
+- 反向代理（若前置网关，在宿主机或独立容器中配置 HTTPS）
+- 版本以镜像标签为准
 
 ### 4.3 初始化数据库
 
-建议按当前项目初始化脚本顺序执行：
-
-- `scripts/init-db/01-schema.sql`
-- `scripts/init-db/02-init-data.sql`
-- 其他增量脚本按版本要求补齐
+不需要手工执行 SQL。后端启动时会执行内置的 `schema.sql` 和 `data.sql`。首次打开站点时，在页面上设置管理员密码。
 
 ### 4.4 启动服务
 
-推荐使用仓库根目录脚本（会自动进入 `docker/`、检查依赖与配置）：
-
 ```bash
-cd /root/law-firm-clients
-chmod +x deploy.sh
-./deploy.sh --init    # 首次：生成配置并启动
-# 日常仅启动：./deploy.sh
-```
-
-若手动操作 Compose，须在 **`docker/`** 目录执行：
-
-```bash
-cd /root/law-firm-clients/docker
-docker compose up -d --build
+cd /opt/law-firm-clients
+docker compose up -d
+docker compose ps
 ```
 
 ### 4.5 首次部署后必须验证
@@ -106,18 +85,13 @@ docker compose up -d --build
 - 系统配置备份
 - 当前版本号、镜像标签、提交号留痕
 
-### 5.2 升级执行（一体化目录）
+### 5.2 升级执行
 
-1. `cd /root/law-firm-clients`
-2. 执行 **`./deploy.sh --upgrade`**（内含备份、`git pull`、重建镜像、`docker compose up -d`），或先 `git pull` 再 **`./deploy.sh --quick`**
-3. 若使用固定镜像标签发布，先在 `docker/docker-compose.yml` 或 `.env` 中更新标签后再执行上述脚本
-4. 执行部署后冒烟测试
-
-建议：
-
-- `APP_VERSION` 用于后台系统信息页显示产品版本
-- `APP_COMMIT_SHA` 用于显示对应提交号
-- `APP_BUILD_TIME` 用于显示构建时间
+1. `cd /opt/law-firm-clients`
+2. 备份数据库：`docker compose exec postgres pg_dump -U postgres client_service > backup.sql`
+3. 把 `docker-compose.yml` 里的镜像标签改成新版本
+4. 执行 `docker compose up -d`
+5. 按 [部署冒烟清单](./DEPLOYMENT_SMOKE_TEST.md) 检查门户、后台和健康检查
 
 ## 6. 标准回滚流程
 

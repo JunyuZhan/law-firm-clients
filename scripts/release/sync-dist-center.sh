@@ -9,6 +9,8 @@ PROJECT_SLUG="${PROJECT_SLUG:-law-firm-clients}"
 COMPOSE_SRC="$PROJECT_ROOT/docker/docker-compose.yml"
 ENV_SRC="$PROJECT_ROOT/docker/.env.example"
 INIT_DB_SRC="$PROJECT_ROOT/scripts/init-db"
+SCHEMA_SRC="$PROJECT_ROOT/backend/src/main/resources/schema.sql"
+DATA_SRC="$PROJECT_ROOT/backend/src/main/resources/data.sql"
 SECRETS_SRC=""
 for candidate in \
   "$PROJECT_ROOT/scripts/init-secrets.sh" \
@@ -27,9 +29,17 @@ SCRIPTS_DEST="$DIST_ROOT/assets/scripts"
 mkdir -p "$COMPOSE_DEST/secrets" "$SCRIPTS_DEST/init-db"
 
 cp "$COMPOSE_SRC" "$COMPOSE_DEST/docker-compose.yml"
-cp "$ENV_SRC" "$COMPOSE_DEST/.env.example"
+if [[ -f "$ENV_SRC" ]]; then
+  cp "$ENV_SRC" "$COMPOSE_DEST/.env.example"
+fi
 if [[ -n "$SECRETS_SRC" ]]; then
   cp "$SECRETS_SRC" "$COMPOSE_DEST/secrets/init-secrets.sh"
+fi
+if [[ -f "$SCHEMA_SRC" ]]; then
+  cp "$SCHEMA_SRC" "$COMPOSE_DEST/schema.sql"
+fi
+if [[ -f "$DATA_SRC" ]]; then
+  cp "$DATA_SRC" "$COMPOSE_DEST/data.sql"
 fi
 
 if [[ -d "$INIT_DB_SRC" ]]; then
@@ -48,6 +58,6 @@ Synced distribution-center assets.
 Dist root: $DIST_ROOT
 Project: $PROJECT_SLUG
 Compose: $COMPOSE_DEST/docker-compose.yml
-Env: $COMPOSE_DEST/.env.example
-Archive: $SCRIPTS_DEST/${PROJECT_SLUG}-init-db.tar.gz
+Schema: $COMPOSE_DEST/schema.sql
+Seed: $COMPOSE_DEST/data.sql
 EOF

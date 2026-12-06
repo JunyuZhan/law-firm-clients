@@ -20,7 +20,7 @@ mvn spring-boot:run
 
 # 方式二：使用Docker
 cd docker
-docker compose up -d app
+docker compose up -d
 ```
 
 ### 2. 运行测试
@@ -82,14 +82,14 @@ cd /path/to/project
 # API测试
 ./scripts/test/api-test.sh
 
-# 单元测试（使用原有的test.sh）
-./scripts/test.sh unit
+# 单元测试
+./scripts/test/run-all-tests.sh unit
 
 # 集成测试
-./scripts/test.sh integration
+./scripts/test/run-all-tests.sh integration
 
-# 所有测试
-./scripts/test.sh all
+# 单元测试、集成测试和 API 冒烟
+./scripts/test/run-all-tests.sh full
 ```
 
 ## 📊 测试结果
@@ -138,7 +138,7 @@ cd /path/to/project
 ### 默认配置
 
 - **后端地址**: `http://localhost:8081`
-- **管理员账号**: `admin` / `admin123`
+- **管理员账号**: 使用本环境已经初始化的账号。当前版本没有内置口令；`api-test.sh` 里的登录请求需要改成该环境的用户名和密码。
 
 ### 修改配置
 
@@ -167,7 +167,7 @@ mvn spring-boot:run
 
 **解决**:
 1. 检查数据库是否已初始化
-2. 确认管理员账号密码是否正确（默认：`admin` / `admin123`）
+2. 确认 `api-test.sh` 里的用户名和密码就是本环境初始化时设置的账号
 3. 检查后端日志查看详细错误
 
 ### 问题：API密钥测试失败
@@ -183,9 +183,9 @@ mvn spring-boot:run
 
 ## 📚 相关文档
 
-- [开发指南](../docs/DEVELOPMENT_GUIDE.md)
-- [API文档](../API.md)
-- [快速启动指南](../QUICKSTART.md)
+- [开发指南](../../docs/development/DEVELOPMENT_GUIDE.md)
+- [API 文档](../../docs/api/API.md)
+- [快速启动指南](../../docs/guides/QUICKSTART.md)
 
 ## 🤝 贡献
 

@@ -11,14 +11,18 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -214,6 +218,19 @@ class NotificationServiceTest {
                     any(com.clientservice.application.dto.NotificationTemplate.class), 
                     any(com.clientservice.domain.entity.NotificationTemplate.class));
             verify(wechatNotificationService, never()).sendWechat(anyString(), anyLong(), anyString(), anyLong(), anyString(), anyString(), anyString());
+
+            ArgumentCaptor<NotificationRecord> captor = ArgumentCaptor.forClass(NotificationRecord.class);
+            verify(notificationRecordMapper, times(3)).insert(captor.capture());
+            List<NotificationRecord> records = captor.getAllValues();
+            assertEquals(3, records.size());
+            assertTrue(records.stream().allMatch(record ->
+                    NotificationRecord.STATUS_FAILED.equals(record.getStatus())
+                            && NotificationRecord.ERROR_DATA_NOT_FOUND.equals(record.getErrorCode())
+                            && testMatter.getLawFirmMatterId().equals(record.getLawFirmMatterId())
+                            && testMatter.getClientName().equals(record.getClientName())
+                            && record.getErrorMessage() != null
+                            && record.getErrorMessage().contains("已查找字段")));
+            assertEquals(3, records.stream().map(NotificationRecord::getNotificationType).distinct().count());
         }
 
         @Test
@@ -233,6 +250,14 @@ class NotificationServiceTest {
                     any(com.clientservice.application.dto.NotificationTemplate.class), 
                     any(com.clientservice.domain.entity.NotificationTemplate.class));
             verify(wechatNotificationService, never()).sendWechat(anyString(), anyLong(), anyString(), anyLong(), anyString(), anyString(), anyString());
+
+            ArgumentCaptor<NotificationRecord> captor = ArgumentCaptor.forClass(NotificationRecord.class);
+            verify(notificationRecordMapper, times(3)).insert(captor.capture());
+            assertTrue(captor.getAllValues().stream().allMatch(record ->
+                    NotificationRecord.STATUS_FAILED.equals(record.getStatus())
+                            && NotificationRecord.ERROR_CHANNEL_DISABLED.equals(record.getErrorCode())
+                            && "通知渠道未启用".equals(record.getErrorMessage())
+                            && testMatter.getId().equals(record.getMatterId())));
         }
     }
 

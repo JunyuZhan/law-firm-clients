@@ -121,7 +121,16 @@ export const ADMIN_SYSTEM_CONFIG_TEXTS = {
   },
   validation: {
     configKeyRequired: '请填写配置键',
+    configKeyInvalid: '配置键只允许字母、数字、点、下划线、冒号和短横线，最长 100 个字符',
     configValueRequired: '请填写配置值',
+    descriptionTooLong: '描述最长 500 个字符',
+    jsonInvalid: '配置类型为 JSON 时，配置值必须是合法 JSON',
+    numberInvalid: '配置类型为数字时，配置值必须是数字',
+    nameTooLong: '名称最长 100 个字符',
+    textTooLong: '内容最长 500 个字符',
+    httpUrl: '请填写以 http:// 或 https:// 开头的地址',
+    logoUrl: 'Logo 请填写以 / 开头的站内路径，或以 http://、https:// 开头的地址',
+    secretTooLong: '密钥最长 200 个字符',
   },
   feedback: {
     loadConfigFailed: '加载配置失败',
@@ -233,6 +242,20 @@ export const ADMIN_NOTIFICATION_SETTINGS_TEXTS = {
     saveSuccess: '微信配置已生效',
     enabledSuccess: '微信通知通道已启用',
     disabledSuccess: '微信通知通道已禁用',
+  },
+  validation: {
+    smtpHost: 'SMTP 服务器请填写主机名，不要包含空格或协议',
+    senderEmail: '发件人邮箱格式不正确',
+    senderName: '发件人名称最长 100 个字符',
+    smtpUsername: 'SMTP 用户名最长 254 个字符',
+    smtpPassword: 'SMTP 密码最长 200 个字符',
+    signName: '短信签名最长 50 个字符',
+    templateCode: '模板代码只允许字母、数字、下划线和短横线，最长 64 个字符',
+    endpoint: 'API 端点请填写主机名',
+    region: '区域请填写如 ap-beijing 这样的标识，不要包含空格',
+    appId: 'AppID 只允许字母、数字、下划线和短横线，最长 64 个字符',
+    appSecret: 'AppSecret 最长 128 个字符',
+    templateId: '模板 ID 只允许字母、数字、下划线和短横线，最长 64 个字符',
   },
 } as const
 
@@ -363,8 +386,8 @@ export const ADMIN_SYSTEM_MAINTENANCE_TEXTS = {
     backup: '命令行备份',
     logs: '查看日志',
     restart: '重启服务',
-    upgradeDesc: '自动执行：备份 → 拉取代码 → 重建镜像 → 重启服务',
-    backupDesc: '备份数据库 + 文件 + 配置到 backups/ 目录',
+    upgradeDesc: '在部署目录更新镜像标签后执行 docker compose up -d。升级前请先备份数据库。',
+    backupDesc: '在部署目录导出 PostgreSQL。文件存储若使用卷或对象存储，需另行备份。',
   },
   feedback: {
     requestTimeout: '请求超时，请稍后重试',
